@@ -1,24 +1,22 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import ZoneCard from '@/components/ZoneCard';
+import { fetchDestinosPublicos } from '@/lib/supabase/destinos';
+import type { DestinoConRelaciones } from '@/lib/supabase/types';
 
 const HERO_IMG = 'https://images.unsplash.com/photo-1509228468518-180dd4864904';
 
 export default function FichosPage() {
-  const [zones, setZones] = useState([]);
+  const [destinos, setDestinos] = useState<DestinoConRelaciones[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchZones();
+    fetchDestinosPublicos({ categoriaSlug: 'fichos' })
+      .then(setDestinos)
+      .catch((err) => console.error('Error al cargar fichos:', err))
+      .finally(() => setLoading(false));
   }, []);
-
-  const fetchZones = async () => {
-    setLoading(true);
-    const res = await fetch('/api/zones?category=Ficho');
-    const data = await res.json();
-    setZones(data.zones || []);
-    setLoading(false);
-  };
 
   return (
     <div className="space-y-16">
@@ -42,14 +40,18 @@ export default function FichosPage() {
 
       {/* LISTADO */}
       <section className="max-w-6xl mx-auto px-4">
-        <h2 className="text-2xl font-bold mb-8 text-green-900">Fichos y Paradores Destacados</h2>
+        <h2 className="text-2xl font-bold mb-8 text-green-900">
+          Fichos y Paradores Destacados
+        </h2>
         {loading ? (
           <div className="text-center py-12 text-gray-500">Cargando fichos...</div>
-        ) : zones.length === 0 ? (
-          <div className="text-center py-12 text-gray-500">No se encontraron fichos o paradores.</div>
+        ) : destinos.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            No se encontraron fichos o paradores publicados aún.
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {zones.map((zone: any) => (
+            {destinos.map((zone) => (
               <ZoneCard key={zone.id} zone={zone} />
             ))}
           </div>
@@ -57,4 +59,4 @@ export default function FichosPage() {
       </section>
     </div>
   );
-} 
+}

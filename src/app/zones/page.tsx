@@ -1,53 +1,66 @@
 'use client';
-import { useEffect, useState } from 'react';
-import ZoneCard from '../../components/ZoneCard';
+
+import { useCallback, useEffect, useState } from 'react';
+import ZoneCard from '@/components/ZoneCard';
+import {
+  fetchCategorias,
+  fetchDestinosPublicos,
+} from '@/lib/supabase/destinos';
+import type { Categoria, DestinoConRelaciones } from '@/lib/supabase/types';
 
 export default function ZonesPage() {
-  const [zones, setZones] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [destinos, setDestinos] = useState<DestinoConRelaciones[]>([]);
+  const [categories, setCategories] = useState<Categoria[]>([]);
   const [filters, setFilters] = useState({
     category: '',
     location: '',
-    search: ''
+    search: '',
   });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchCategories();
-    fetchZones();
-    // eslint-disable-next-line
+  const loadData = useCallback(async (nextFilters = filters) => {
+    setLoading(true);
+    try {
+      const [cats, list] = await Promise.all([
+        fetchCategorias(),
+        fetchDestinosPublicos({
+          categoriaSlug: nextFilters.category || undefined,
+          ubicacion: nextFilters.location || undefined,
+          busqueda: nextFilters.search || undefined,
+        }),
+      ]);
+      setCategories(cats);
+      setDestinos(list);
+    } catch (error) {
+      console.error('Error al cargar destinos:', error);
+      setDestinos([]);
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchCategories = async () => {
-    const res = await fetch('/api/categories');
-    const data = await res.json();
-    setCategories(data.categories || []);
-  };
+  useEffect(() => {
+    loadData(filters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const fetchZones = async (params = {}) => {
-    setLoading(true);
-    const query = new URLSearchParams({ ...filters, ...params });
-    const res = await fetch(`/api/zones?${query.toString()}`);
-    const data = await res.json();
-    setZones(data.zones || []);
-    setLoading(false);
-  };
-
-  const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleFilterChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target;
-    const newFilters = { ...filters, [name]: value };
-    setFilters(newFilters);
-    fetchZones({ [name]: value });
+    const next = { ...filters, [name]: value };
+    setFilters(next);
+    loadData(next);
   };
 
-  // Agrupar zonas por categoría
-  const grouped = categories.map((cat: any) => ({
+  const grouped = categories.map((cat) => ({
     ...cat,
-    zones: zones.filter((z: any) => z.category_name === cat.name)
+    destinos: destinos.filter((d) => d.categoria_id === cat.id),
   }));
 
   return (
-    <div className='text-black'>
+    <div className="text-black">
       <h1 className="text-3xl font-bold mb-8 text-gray-800">Destinos Turísticos</h1>
       <div className="mb-8 grid grid-cols-1 md:grid-cols-3 gap-4">
         <select
@@ -57,8 +70,10 @@ export default function ZonesPage() {
           className="border border-gray-300 rounded-md px-4 py-2"
         >
           <option value="">Todas las categorías</option>
-          {categories.map((cat: any) => (
-            <option key={cat.id} value={cat.name}>{cat.name}</option>
+          {categories.map((cat) => (
+            <option key={cat.id} value={cat.slug}>
+              {cat.nombre}
+            </option>
           ))}
         </select>
         <input
@@ -78,24 +93,32 @@ export default function ZonesPage() {
           className="border border-gray-300 rounded-md px-4 py-2"
         />
       </div>
+
       {loading ? (
         <div className="text-center py-12 text-gray-500">Cargando destinos...</div>
-      ) : grouped.every(g => g.zones.length === 0) ? (
-        <div className="text-center py-12 text-gray-500">No se encontraron destinos turísticos.</div>
+      ) : grouped.every((g) => g.destinos.length === 0) ? (
+        <div className="text-center py-12 text-gray-500">
+          No se encontraron destinos turísticos publicados aún.
+        </div>
       ) : (
         <div className="space-y-12">
-          {grouped.map((group: any) => group.zones.length > 0 && (
-            <div key={group.id}>
-              <h2 className="text-2xl font-semibold mb-4 text-blue-700">{group.name}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {group.zones.map((zone: any) => (
-                  <ZoneCard key={zone.id} zone={zone} />
-                ))}
-              </div>
-            </div>
-          ))}
+          {grouped.map(
+            (group) =>
+              group.destinos.length > 0 && (
+                <div key={group.id}>
+                  <h2 className="text-2xl font-semibold mb-4 text-green-800">
+                    {group.nombre}
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {group.destinos.map((destino) => (
+                      <ZoneCard key={destino.id} zone={destino} />
+                    ))}
+                  </div>
+                </div>
+              )
+          )}
         </div>
       )}
     </div>
   );
-} 
+}

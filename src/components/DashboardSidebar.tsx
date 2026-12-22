@@ -22,14 +22,22 @@ export default function DashboardSidebar() {
       {/* Perfil del usuario */}
       <div className="mb-8 pb-6 border-b border-gray-200">
         <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
-            <span className="text-white font-bold text-lg">
-              {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-            </span>
-          </div>
-          <div>
-            <p className="font-semibold text-gray-800">{user?.name || 'Usuario'}</p>
-            <p className="text-sm text-gray-600">{user?.email || 'usuario@email.com'}</p>
+          {user?.perfil?.avatar_url ? (
+            <img
+              src={user.perfil.avatar_url}
+              alt={user.name}
+              className="w-12 h-12 rounded-full object-cover flex-shrink-0 border border-green-200"
+            />
+          ) : (
+            <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center flex-shrink-0">
+              <span className="text-white font-bold text-lg">
+                {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+              </span>
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="font-semibold text-gray-800 truncate">{user?.name || 'Usuario'}</p>
+            <p className="text-sm text-gray-600 truncate">{user?.email || 'usuario@email.com'}</p>
           </div>
         </div>
       </div>

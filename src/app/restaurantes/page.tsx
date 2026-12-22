@@ -1,8 +1,22 @@
-"use client";
-import ZoneCard from '../../components/ZoneCard';
-import { mockRestaurantes, heroImages } from '../../lib/mockData';
+'use client';
+
+import { useEffect, useState } from 'react';
+import ZoneCard from '@/components/ZoneCard';
+import { heroImages } from '@/lib/mockData';
+import { fetchDestinosPublicos } from '@/lib/supabase/destinos';
+import type { DestinoConRelaciones } from '@/lib/supabase/types';
 
 export default function RestaurantesPage() {
+  const [destinos, setDestinos] = useState<DestinoConRelaciones[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchDestinosPublicos({ categoriaSlug: 'restaurantes' })
+      .then(setDestinos)
+      .catch((err) => console.error('Error al cargar restaurantes:', err))
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <div className="space-y-16">
       {/* HERO */}
@@ -25,13 +39,25 @@ export default function RestaurantesPage() {
 
       {/* LISTADO */}
       <section className="max-w-6xl mx-auto px-4">
-        <h2 className="text-2xl font-bold mb-8 text-green-900">Restaurantes Destacados</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {mockRestaurantes.map((zone, i) => (
-            <ZoneCard key={i} zone={zone} />
-          ))}
-        </div>
+        <h2 className="text-2xl font-bold mb-8 text-green-900">
+          Restaurantes Destacados
+        </h2>
+        {loading ? (
+          <div className="text-center py-12 text-gray-500">
+            Cargando restaurantes...
+          </div>
+        ) : destinos.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            Aún no hay restaurantes publicados en esta categoría.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {destinos.map((zone) => (
+              <ZoneCard key={zone.id} zone={zone} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
-} 
+}

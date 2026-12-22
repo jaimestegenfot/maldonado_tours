@@ -1,8 +1,22 @@
-"use client";
-import ZoneCard from '../../components/ZoneCard';
-import { mockViajes, heroImages } from '../../lib/mockData';
+'use client';
+
+import { useEffect, useState } from 'react';
+import ZoneCard from '@/components/ZoneCard';
+import { heroImages } from '@/lib/mockData';
+import { fetchDestinosPublicos } from '@/lib/supabase/destinos';
+import type { DestinoConRelaciones } from '@/lib/supabase/types';
 
 export default function ViajesPage() {
+  const [destinos, setDestinos] = useState<DestinoConRelaciones[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchDestinosPublicos({ categoriaSlug: 'viajes' })
+      .then(setDestinos)
+      .catch((err) => console.error('Error al cargar viajes:', err))
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
     <div className="space-y-16">
       {/* HERO */}
@@ -26,12 +40,20 @@ export default function ViajesPage() {
       {/* LISTADO */}
       <section className="max-w-6xl mx-auto px-4">
         <h2 className="text-2xl font-bold mb-8 text-green-900">Destinos Naturales</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {mockViajes.map((zone, i) => (
-            <ZoneCard key={i} zone={zone} />
-          ))}
-        </div>
+        {loading ? (
+          <div className="text-center py-12 text-gray-500">Cargando viajes...</div>
+        ) : destinos.length === 0 ? (
+          <div className="text-center py-12 text-gray-500">
+            Aún no hay viajes publicados en esta categoría.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {destinos.map((zone) => (
+              <ZoneCard key={zone.id} zone={zone} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
-} 
+}

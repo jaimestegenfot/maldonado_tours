@@ -1,56 +1,106 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  FaPlus,
+  FaEdit,
+  FaTrash,
+  FaEye,
+  FaHeart,
+  FaStar,
+  FaMapMarkerAlt,
+  FaFilter,
+  FaSearch,
+  FaWhatsapp,
+} from 'react-icons/fa';
 import { useAuth } from '@/components/AuthProvider';
 import DashboardSidebar from '@/components/DashboardSidebar';
-import ZoneCard from '@/components/ZoneCard';
-import Link from 'next/link';
-import { FaPlus, FaEdit, FaTrash, FaEye, FaHeart, FaStar, FaMapMarkerAlt, FaFilter, FaSearch, FaSort } from 'react-icons/fa';
-import { mockZones, mockCategories } from '@/lib/mockData';
+import {
+  eliminarDestino,
+  fetchCategorias,
+  fetchDestinosUsuario,
+  getEstadoMeta,
+  getRutaPublicaPorCategoria,
+} from '@/lib/supabase/destinos';
+import type { Categoria, DestinoConRelaciones } from '@/lib/supabase/types';
 
 export default function DestinosPage() {
-  const { user } = useAuth();
-  const [zones, setZones] = useState(mockZones);
-  const [loading, setLoading] = useState(false);
-  const [categories, setCategories] = useState(mockCategories);
+  const { user, loading: authLoading } = useAuth();
+  const [destinos, setDestinos] = useState<DestinoConRelaciones[]>([]);
+  const [categories, setCategories] = useState<Categoria[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [sortBy, setSortBy] = useState('name');
+  const [sortBy, setSortBy] = useState('nombre');
 
-  // Filtrar y ordenar destinos
-  const filteredZones = zones
-    .filter((zone: any) => {
-      const matchesSearch = zone.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           zone.description.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesCategory = selectedCategory === 'all' || zone.category_name === selectedCategory;
+  useEffect(() => {
+    if (authLoading || !user) return;
+    let active = true;
+
+    const load = async () => {
+      try {
+        setLoading(true);
+        const [cats, data] = await Promise.all([
+          fetchCategorias(),
+          fetchDestinosUsuario(user.id),
+        ]);
+        if (!active) return;
+        setCategories(cats);
+        setDestinos(data);
+      } catch (error) {
+        console.error('Error al cargar destinos:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
+
+  const filteredDestinos = destinos
+    .filter((d) => {
+      const term = searchTerm.toLowerCase();
+      const matchesSearch =
+        d.nombre.toLowerCase().includes(term) ||
+        (d.descripcion || '').toLowerCase().includes(term);
+      const matchesCategory =
+        selectedCategory === 'all' || String(d.categoria_id) === selectedCategory;
       return matchesSearch && matchesCategory;
     })
-    .sort((a: any, b: any) => {
+    .sort((a, b) => {
       switch (sortBy) {
-        case 'name':
-          return a.name.localeCompare(b.name);
         case 'views':
-          return (b.views || 0) - (a.views || 0);
+          return (b.vistas_total || 0) - (a.vistas_total || 0);
         case 'favorites':
-          return (b.favorites || 0) - (a.favorites || 0);
+          return (b.favoritos_total || 0) - (a.favoritos_total || 0);
         case 'rating':
-          return (b.rating || 0) - (a.rating || 0);
+          return Number(b.calificacion_prom || 0) - Number(a.calificacion_prom || 0);
+        case 'nombre':
         default:
-          return 0;
+          return a.nombre.localeCompare(b.nombre);
       }
     });
 
-  const handleDelete = async (zoneId: number) => {
-    if (confirm('¿Estás seguro de que quieres eliminar este destino?')) {
-      setZones(zones.filter((z: any) => z.id !== zoneId));
+  const handleDelete = async (destinoId: string) => {
+    if (!confirm('¿Estás seguro de que quieres eliminar este destino?')) return;
+    try {
+      await eliminarDestino(destinoId);
+      setDestinos((prev) => prev.filter((d) => d.id !== destinoId));
+    } catch (error) {
+      console.error('Error al eliminar destino:', error);
+      alert('No se pudo eliminar el destino. Intenta nuevamente.');
     }
   };
 
   const stats = {
-    total: zones.length,
-    active: zones.filter((z: any) => z.status === 'active').length,
-    pending: zones.filter((z: any) => z.status === 'pending').length,
-    draft: zones.filter((z: any) => z.status === 'draft').length
+    total: destinos.length,
+    active: destinos.filter((d) => d.estado === 'activo').length,
+    pending: destinos.filter((d) => d.estado === 'pendiente').length,
+    draft: destinos.filter((d) => d.estado === 'borrador').length,
   };
 
   return (
@@ -58,14 +108,16 @@ export default function DestinosPage() {
       {/* Header */}
       <div className="bg-white shadow-sm border-b">
         <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-800">Mis Destinos</h1>
-              <p className="text-gray-600 mt-1">Gestiona todos tus destinos turísticos</p>
+              <p className="text-gray-600 mt-1">
+                Gestiona todos tus destinos turísticos
+              </p>
             </div>
-            <Link 
-              href="/dashboard/new" 
-              className="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg hover:shadow-xl flex items-center space-x-2"
+            <Link
+              href="/dashboard/new"
+              className="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg hover:shadow-xl flex items-center justify-center space-x-2"
             >
               <FaPlus className="w-4 h-4" />
               <span>Nuevo Destino</span>
@@ -134,24 +186,20 @@ export default function DestinosPage() {
               </div>
             </div>
 
-            {/* Filtros y búsqueda */}
+            {/* Filtros */}
             <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6">
               <div className="flex flex-col sm:flex-row gap-4">
-                {/* Búsqueda */}
-                <div className="flex-1">
-                  <div className="relative">
-                    <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                    <input
-                      type="text"
-                      placeholder="Buscar destinos..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                    />
-                  </div>
+                <div className="flex-1 relative">
+                  <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <input
+                    type="text"
+                    placeholder="Buscar destinos..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
                 </div>
 
-                {/* Filtro por categoría */}
                 <div className="lg:w-48">
                   <select
                     value={selectedCategory}
@@ -159,20 +207,21 @@ export default function DestinosPage() {
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   >
                     <option value="all">Todas las categorías</option>
-                    {categories.map((cat: any) => (
-                      <option key={cat.id} value={cat.name}>{cat.name}</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={String(cat.id)}>
+                        {cat.nombre}
+                      </option>
                     ))}
                   </select>
                 </div>
 
-                {/* Ordenar por */}
                 <div className="lg:w-48">
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   >
-                    <option value="name">Ordenar por nombre</option>
+                    <option value="nombre">Ordenar por nombre</option>
                     <option value="views">Ordenar por vistas</option>
                     <option value="favorites">Ordenar por favoritos</option>
                     <option value="rating">Ordenar por calificación</option>
@@ -183,9 +232,9 @@ export default function DestinosPage() {
 
             {/* Lista de destinos */}
             <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-8">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-2 sm:gap-0">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-2">
                 <h2 className="text-lg sm:text-2xl font-bold text-gray-800">
-                  Destinos ({filteredZones.length})
+                  Destinos ({filteredDestinos.length})
                 </h2>
                 <div className="flex items-center space-x-2 text-gray-600">
                   <FaFilter className="w-4 h-4" />
@@ -195,24 +244,25 @@ export default function DestinosPage() {
 
               {loading ? (
                 <div className="text-center py-12">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4"></div>
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto mb-4" />
                   <p className="text-gray-500">Cargando tus destinos...</p>
                 </div>
-              ) : filteredZones.length === 0 ? (
+              ) : filteredDestinos.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <FaMapMarkerAlt className="w-12 h-12 text-gray-400" />
                   </div>
-                  <h3 className="text-xl font-semibold text-gray-800 mb-2">No se encontraron destinos</h3>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-2">
+                    No se encontraron destinos
+                  </h3>
                   <p className="text-gray-600 mb-6">
-                    {searchTerm || selectedCategory !== 'all' 
-                      ? 'Intenta ajustar los filtros de búsqueda' 
-                      : 'Comienza agregando tu primer destino turístico'
-                    }
+                    {searchTerm || selectedCategory !== 'all'
+                      ? 'Intenta ajustar los filtros de búsqueda'
+                      : 'Comienza agregando tu primer destino turístico'}
                   </p>
                   {!searchTerm && selectedCategory === 'all' && (
-                    <Link 
-                      href="/dashboard/new" 
+                    <Link
+                      href="/dashboard/new"
                       className="bg-green-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-green-700 transition-colors inline-flex items-center space-x-2"
                     >
                       <FaPlus className="w-4 h-4" />
@@ -222,60 +272,83 @@ export default function DestinosPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {filteredZones.map((zone: any) => (
-                    <div key={zone.id} className="bg-gray-50 rounded-xl p-6 border border-gray-200">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="flex-1">
-                          <h3 className="font-semibold text-gray-800 text-lg mb-2">{zone.name}</h3>
-                          <p className="text-gray-600 text-sm mb-3 line-clamp-2">{zone.description}</p>
-                          <div className="flex items-center space-x-4 text-sm text-gray-500">
-                            <span className="flex items-center">
-                              <FaEye className="w-4 h-4 mr-1" />
-                              {zone.views || 0}
-                            </span>
-                            <span className="flex items-center">
-                              <FaHeart className="w-4 h-4 mr-1" />
-                              {zone.favorites || 0}
-                            </span>
-                            <span className="flex items-center">
-                              <FaStar className="w-4 h-4 mr-1" />
-                              {zone.rating || 0}
-                            </span>
+                  {filteredDestinos.map((destino) => {
+                    const estadoMeta = getEstadoMeta(destino.estado);
+                    const publicHref = getRutaPublicaPorCategoria(
+                      destino.categorias?.slug,
+                      destino.slug || destino.id
+                    );
+
+                    return (
+                      <div
+                        key={destino.id}
+                        className="bg-gray-50 rounded-xl p-6 border border-gray-200 flex flex-col justify-between"
+                      >
+                        <div className="flex items-start justify-between mb-4 gap-2">
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-gray-800 text-lg mb-1 truncate">
+                              {destino.nombre}
+                            </h3>
+                            <p className="text-xs text-green-700 font-medium mb-2">
+                              {destino.categorias?.nombre || 'Sin categoría'}
+                            </p>
+                            <p className="text-gray-600 text-sm mb-3 line-clamp-2">
+                              {destino.descripcion || 'Sin descripción'}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                              <span className="flex items-center">
+                                <FaEye className="w-3.5 h-3.5 mr-1" />
+                                {destino.vistas_total}
+                              </span>
+                              <span className="flex items-center">
+                                <FaHeart className="w-3.5 h-3.5 mr-1" />
+                                {destino.favoritos_total}
+                              </span>
+                              <span className="flex items-center">
+                                <FaWhatsapp className="w-3.5 h-3.5 mr-1 text-green-600" />
+                                {destino.clics_whatsapp_total}
+                              </span>
+                              <span className="flex items-center">
+                                <FaStar className="w-3.5 h-3.5 mr-1 text-yellow-500" />
+                                {Number(destino.calificacion_prom || 0).toFixed(1)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-1 flex-shrink-0">
+                            <Link
+                              href={`/dashboard/edit/${destino.id}`}
+                              className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                              title="Editar destino"
+                            >
+                              <FaEdit className="w-4 h-4" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(destino.id)}
+                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                              title="Eliminar destino"
+                            >
+                              <FaTrash className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center space-x-2">
+
+                        <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-medium ${estadoMeta.className}`}
+                          >
+                            {estadoMeta.label}
+                          </span>
                           <Link
-                            href={`/dashboard/edit/${zone.id}`}
-                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            href={publicHref}
+                            className="text-green-600 hover:text-green-700 text-sm font-medium"
                           >
-                            <FaEdit className="w-4 h-4" />
+                            Ver público →
                           </Link>
-                          <button
-                            onClick={() => handleDelete(zone.id)}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                          >
-                            <FaTrash className="w-4 h-4" />
-                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          zone.status === 'active' ? 'bg-green-100 text-green-800' :
-                          zone.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-gray-100 text-gray-800'
-                        }`}>
-                          {zone.status === 'active' ? 'Activo' :
-                           zone.status === 'pending' ? 'Pendiente' : 'Borrador'}
-                        </span>
-                        <Link
-                          href={`/${zone.category_name?.toLowerCase()}/${zone.id}`}
-                          className="text-green-600 hover:text-green-700 text-sm font-medium"
-                        >
-                          Ver público →
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -284,4 +357,4 @@ export default function DestinosPage() {
       </div>
     </div>
   );
-} 
+}

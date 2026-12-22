@@ -3,6 +3,7 @@ import Image from "next/image";
 import { useAuth } from './AuthProvider';
 import Link from 'next/link';
 import { useState } from 'react';
+import { FaUser } from 'react-icons/fa';
 
 const navLinks = [
   { href: '/viajes', label: 'Viajes/Naturaleza' },
@@ -59,10 +60,12 @@ export default function Navbar() {
               </Link>
             ) : !loading && (
               <Link
-                href="/dashboard"
-                className="text-gray-700 hover:text-green-600 font-medium transition-colors px-2 py-1 rounded-lg hover:bg-green-50"
+                href="/auth/login"
+                aria-label="Iniciar Sesión"
+                title="Iniciar Sesión"
+                className="w-10 h-10 rounded-full bg-green-50 text-green-700 hover:bg-green-600 hover:text-white border border-green-200 flex items-center justify-center transition-colors shadow-sm"
               >
-                Iniciar Sesión
+                <FaUser className="w-4 h-4" />
               </Link>
             )}
           </div>
@@ -103,11 +106,13 @@ export default function Navbar() {
                 </Link>
               ) : !loading && (
                 <Link
-                  href="/dashboard"
-                  className="text-gray-700 hover:text-green-600 font-medium transition-colors px-2 py-1 rounded-lg hover:bg-green-50"
+                  href="/auth/login"
+                  aria-label="Iniciar Sesión"
+                  className="flex items-center space-x-2 text-green-700 hover:text-green-800 font-medium transition-colors px-3 py-2 rounded-lg bg-green-50 hover:bg-green-100 border border-green-200 w-fit"
                   onClick={handleLinkClick}
                 >
-                  Iniciar Sesión
+                  <FaUser className="w-4 h-4" />
+                  <span>Iniciar Sesión</span>
                 </Link>
               )}
             </div>
