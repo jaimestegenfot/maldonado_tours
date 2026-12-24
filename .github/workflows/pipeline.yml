@@ -1,4 +1,4 @@
-name: Maldonado Tours - Build y SonarQube
+name: CI - Calidad de Software Maldonado Tours
 
 on:
   push:
@@ -9,50 +9,138 @@ permissions:
 
 jobs:
   build:
-    name: Calidad de Software
+    name: Build y Analisis de Calidad
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Descargar el proyecto
-      - name: Descargar repositorio
+
+      # ========================================
+      # 1. DESCARGAR REPOSITORIO
+      # ========================================
+
+      - name: Descargar codigo fuente
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      # 2. Configurar Node.js
+      # ========================================
+      # 2. CONFIGURAR NODE.JS
+      # ========================================
+
       - name: Configurar Node.js 22
         uses: actions/setup-node@v6
         with:
           node-version: '22'
 
-      # 3. Instalar dependencias
+      # ========================================
+      # 3. VERIFICAR VERSIONES
+      # ========================================
+
+      - name: Verificar versiones
+        run: |
+          echo "Version de Node.js"
+          node -v
+          echo "Version de NPM"
+          npm -v
+
+      # ========================================
+      # 4. INSTALAR DEPENDENCIAS
+      # ========================================
+
       - name: Instalar dependencias
         run: |
-          node -v
           if [ -f package-lock.json ]; then
             npm ci
           else
             npm install
           fi
 
-      # 4. Compilar Next.js y validar Supabase
-      - name: Compilar Next.js con Supabase
+      # ========================================
+      # 5. VALIDAR SUPABASE Y COMPILAR
+      # ========================================
+
+      - name: Validar Supabase y ejecutar Build
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
-          : "${NEXT_PUBLIC_SUPABASE_URL:?Falta NEXT_PUBLIC_SUPABASE_URL}"
-          : "${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Falta NEXT_PUBLIC_SUPABASE_ANON_KEY}"
+          echo "Verificando variables de Supabase..."
+
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
+            echo "ERROR - Falta SUPABASE_URL"
+            exit 1
+          fi
+
+          if [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "ERROR - Falta SUPABASE_ANON_KEY"
+            exit 1
+          fi
+
+          echo "Variables de Supabase correctas"
+          echo "Iniciando compilacion..."
 
           npm run build
 
-      # 5. Pruebas de cobertura
-      - name: Ejecutar cobertura si existe el script
-        run: npm run test:coverage --if-present
+          echo "Compilacion exitosa"
 
-      # 6. Analisis de calidad
-      - name: SonarQube y Quality Gate
+      # ========================================
+      # 6. PRUEBAS Y COBERTURA
+      # ========================================
+
+      - name: Ejecutar pruebas de cobertura
+        run: |
+          npm run test:coverage --if-present
+
+          if [ -f coverage/lcov.info ]; then
+            echo "Reporte de cobertura encontrado"
+          else
+            echo "No se encontro reporte de cobertura"
+          fi
+
+      # ========================================
+      # 7. VALIDAR TOKEN DE SONARQUBE
+      # ========================================
+
+      - name: Verificar configuracion SonarQube
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "ERROR - Falta configurar SONAR_TOKEN"
+            exit 1
+          fi
+
+          echo "SONAR_TOKEN encontrado"
+
+      # ========================================
+      # 8. ANALISIS DE CALIDAD SONARQUBE
+      # ========================================
+
+      - name: Analisis SonarQube y Quality Gate
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: SonarSource/sonarqube-scan-action@v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.projectKey=TU_PROJECT_KEY
+            -Dsonar.organization=TU_ORGANIZATION_KEY
+            -Dsonar.sources=.
+            -Dsonar.sourceEncoding=UTF-8
+            -Dsonar.exclusions=*/node_modules/,/.next/,/dist/,/build/,/coverage/,/out/*
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+
+      # ========================================
+      # 9. FINALIZACION DEL PIPELINE
+      # ========================================
+
+      - name: Finalizacion del Pipeline
+        run: |
+          echo "========================================"
+          echo "PROYECTO MALDONADO TOURS"
+          echo "Pipeline ejecutado correctamente"
+          echo "Compilacion Next.js exitosa"
+          echo "========================================"
