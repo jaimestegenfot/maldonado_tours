@@ -1,27 +1,56 @@
-
 name: Pipeline Maldonado Tours
 
 on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Construir proyecto
+    name: Compilación del proyecto
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v7
 
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: '22'
+
+      - name: Verificar versiones
+        run: |
+          node -v
+          npm -v
 
       - name: Instalar dependencias
-        run: npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
-      - name: Construir aplicación
-        run: npm run build
+      - name: Verificar Supabase y ejecutar Build
+        shell: bash
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
 
+        run: |
+          echo "Verificando variables de Supabase..."
+
+          : "${NEXT_PUBLIC_SUPABASE_URL:?Falta NEXT_PUBLIC_SUPABASE_URL}"
+          : "${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Falta NEXT_PUBLIC_SUPABASE_ANON_KEY}"
+
+          echo "Variables de Supabase encontradas"
+
+          echo "Iniciando compilación..."
+
+          npm run build
+
+      - name: Build exitoso
+        run: echo "Proyecto compilado correctamente"
