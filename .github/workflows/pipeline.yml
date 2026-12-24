@@ -1,4 +1,4 @@
-name: Pipeline Maldonado Tours
+name: Maldonado Tours - Build y SonarQube
 
 on:
   push:
@@ -9,48 +9,50 @@ permissions:
 
 jobs:
   build:
-    name: Compilación del proyecto
+    name: Calidad de Software
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar código del repositorio
-        uses: actions/checkout@v7
+      # 1. Descargar el proyecto
+      - name: Descargar repositorio
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
+      # 2. Configurar Node.js
       - name: Configurar Node.js 22
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
-      - name: Verificar versiones
-        run: |
-          node -v
-          npm -v
-
+      # 3. Instalar dependencias
       - name: Instalar dependencias
         run: |
+          node -v
           if [ -f package-lock.json ]; then
             npm ci
           else
             npm install
           fi
 
-      - name: Verificar Supabase y ejecutar Build
-        shell: bash
+      # 4. Compilar Next.js y validar Supabase
+      - name: Compilar Next.js con Supabase
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-
         run: |
-          echo "Verificando variables de Supabase..."
-
           : "${NEXT_PUBLIC_SUPABASE_URL:?Falta NEXT_PUBLIC_SUPABASE_URL}"
           : "${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Falta NEXT_PUBLIC_SUPABASE_ANON_KEY}"
 
-          echo "Variables de Supabase encontradas"
-
-          echo "Iniciando compilación..."
-
           npm run build
 
-      - name: Build exitoso
-        run: echo "Proyecto compilado correctamente"
+      # 5. Pruebas de cobertura
+      - name: Ejecutar cobertura si existe el script
+        run: npm run test:coverage --if-present
+
+      # 6. Analisis de calidad
+      - name: SonarQube y Quality Gate
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: SonarSource/sonarqube-scan-action@v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
