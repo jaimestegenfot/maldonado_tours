@@ -1,0 +1,41 @@
+
+name: Pipeline Maldonado Tours
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-and-analyze:
+    name: Build y SonarQube
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Descargar codigo
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. Instalar Node.js
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # 3. Instalar dependencias
+      - name: Instalar dependencias
+        run: npm ci
+
+      # 4. Compilar Next.js
+      - name: Build Next.js
+        run: npm run build
+
+      # 5. Analizar codigo con SonarQube
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
