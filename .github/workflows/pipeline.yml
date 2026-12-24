@@ -124,8 +124,8 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
-            -Dsonar.projectKey=TU_PROJECT_KEY
-            -Dsonar.organization=TU_ORGANIZATION_KEY
+            -Dsonar.projectKey=jaimestegenfot_maldonado_tours
+            -Dsonar.organization=jaimestegenfot
             -Dsonar.sources=.
             -Dsonar.sourceEncoding=UTF-8
             -Dsonar.exclusions=*/node_modules/,/.next/,/dist/,/build/,/coverage/,/out/*
