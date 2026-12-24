@@ -6,10 +6,14 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-and-analyze:
-    name: Build y SonarQube
+    name: Build, Testing y Seguridad
     runs-on: ubuntu-latest
 
     steps:
@@ -19,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 2. Instalar Node.js
+      # 2. Configurar Node.js
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
@@ -30,12 +34,25 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # 4. Compilar Next.js
+      # 4. Analizar calidad de codigo
+      - name: ESLint
+        run: npm run lint --if-present
+
+      # 5. Ejecutar pruebas
+      - name: Pruebas automatizadas
+        run: npm test --if-present
+
+      # 6. Analisis de dependencias
+      - name: Seguridad de dependencias
+        run: npm audit --audit-level=high
+
+      # 7. Compilar Next.js
       - name: Build Next.js
         run: npm run build
 
-      # 5. Analizar codigo con SonarQube
+      # 8. Analisis SonarQube
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
