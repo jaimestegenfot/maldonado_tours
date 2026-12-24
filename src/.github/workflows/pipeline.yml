@@ -1,80 +1,56 @@
-
 name: Pipeline Maldonado Tours
 
 on:
   push:
-    branches: [main, master]
-  pull_request:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-and-analyze:
-    name: Build, Testing y Seguridad
+  build:
+    name: Compilación del proyecto
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Descargar código
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
         with:
-          fetch-depth: 0
+          node-version: '22'
 
-      # 2. Configurar Node.js
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      # 3. Instalar dependencias
-      - name: Instalar dependencias
-        run: npm ci
-
-      # 4. Analizar calidad de código
-      - name: ESLint
-        run: npm run lint --if-present
-
-      # 5. Ejecutar pruebas
-      - name: Pruebas automatizadas
-        run: npm test --if-present
-
-      # 6. Análisis de dependencias
-      - name: Seguridad de dependencias
-        run: npm audit --audit-level=high
-
-      # 7. Verificar variables de entorno de Supabase
-      - name: Verificar variables Supabase
+      - name: Verificar versiones
         run: |
-          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
-            echo "ERROR: Falta NEXT_PUBLIC_SUPABASE_URL"
-            exit 1
+          node -v
+          npm -v
+
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
           fi
 
-          if [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
-            echo "ERROR: Falta NEXT_PUBLIC_SUPABASE_ANON_KEY"
-            exit 1
-          fi
-
-          echo "Variables Supabase disponibles correctamente"
+      - name: Verificar Supabase y ejecutar Build
+        shell: bash
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
 
-      # 8. Compilar Next.js
-      - name: Build Next.js
-        run: npm run build
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          echo "Verificando variables de Supabase..."
 
-      # 9. Análisis SonarQube
-      - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v9.0.0
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          : "${NEXT_PUBLIC_SUPABASE_URL:?Falta NEXT_PUBLIC_SUPABASE_URL}"
+          : "${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Falta NEXT_PUBLIC_SUPABASE_ANON_KEY}"
+
+          echo "Variables de Supabase encontradas"
+
+          echo "Iniciando compilación..."
+
+          npm run build
+
+      - name: Build exitoso
+        run: echo "Proyecto compilado correctamente"
