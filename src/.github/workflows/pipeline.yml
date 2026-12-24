@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Descargar codigo
+      # 1. Descargar código
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -34,7 +34,7 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      # 4. Analizar calidad de codigo
+      # 4. Analizar calidad de código
       - name: ESLint
         run: npm run lint --if-present
 
@@ -42,7 +42,7 @@ jobs:
       - name: Pruebas automatizadas
         run: npm test --if-present
 
-      # 6. Analisis de dependencias
+      # 6. Análisis de dependencias
       - name: Seguridad de dependencias
         run: npm audit --audit-level=high
 
@@ -68,12 +68,13 @@ jobs:
       - name: Build Next.js
         run: npm run build
         env:
-          env:
-              NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-              NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
 
-      # 9. Analisis SonarQube
+      # 9. Análisis SonarQube
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
